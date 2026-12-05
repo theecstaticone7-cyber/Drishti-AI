@@ -1,12 +1,21 @@
-from pymongo import MongoClient
+import os
 from datetime import datetime
 
-# Connect to MongoDB
-client = MongoClient("mongodb://localhost:27017/")
-db = client["surveillance_db"]
-collection = db["anomalies"]
+from pymongo import MongoClient
 
-# ✅ STORE FUNCTION
+# Set MONGO_URI to keep history in MongoDB. If no server is reachable
+# (e.g. on a hosted demo), history is kept in memory until the app restarts.
+MONGO_URI = os.environ.get("MONGO_URI", "mongodb://localhost:27017/")
+
+_memory = []
+try:
+    _client = MongoClient(MONGO_URI, serverSelectionTimeoutMS=2000)
+    _client.admin.command("ping")
+    collection = _client["surveillance_db"]["anomalies"]
+except Exception:
+    collection = None
+
+
 def store_anomaly(video_path, track_id, image_path=None):
     data = {
         "anomaly": True,
@@ -15,10 +24,13 @@ def store_anomaly(video_path, track_id, image_path=None):
         "person_id": int(track_id),
         "snapshot": image_path
     }
+    if collection is None:
+        _memory.append(data)
+    else:
+        collection.insert_one(data)
 
-    collection.insert_one(data)
-    print("✅ Stored in MongoDB:", data)
 
-# ✅ NEW FUNCTION (FETCH HISTORY)
 def get_all_anomalies():
+    if collection is None:
+        return sorted(_memory, key=lambda d: d["timestamp"], reverse=True)
     return list(collection.find().sort("timestamp", -1))

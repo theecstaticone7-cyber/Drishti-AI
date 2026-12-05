@@ -34,7 +34,7 @@ with st.sidebar:
 
 @st.cache_resource
 def load_model():
-    model = torch.hub.load('facebookresearch/detr','detr_resnet50',pretrained=True)
+    model = torch.hub.load('facebookresearch/detr','detr_resnet50',pretrained=True, trust_repo=True)
     model.eval()
     return model
 
@@ -88,6 +88,8 @@ def generate_alert(track_id):
 if start and video_source is not None:
 
     cap = cv2.VideoCapture(video_source)
+    if not cap.isOpened():
+        st.warning("No video source. The webcam works only when run locally; upload a video instead.")
 
     while cap.isOpened() and st.session_state.run:
 
@@ -101,7 +103,11 @@ if start and video_source is not None:
 
         anomaly_scorer.step()
         rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-        tensor = F.to_tensor(rgb).unsqueeze(0)
+        # DETR expects ImageNet-normalised input; a shorter side of 480 keeps CPU inference usable.
+        # Boxes come back relative (0-1), so they still map onto the full frame.
+        scale = min(1.0, 480 / min(rgb.shape[:2]))
+        small = cv2.resize(rgb, None, fx=scale, fy=scale)
+        tensor = F.normalize(F.to_tensor(small), [0.485, 0.456, 0.406], [0.229, 0.224, 0.225]).unsqueeze(0)
 
         with torch.no_grad():
             outputs = model(tensor)
