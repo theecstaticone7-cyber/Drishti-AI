@@ -1,0 +1,12 @@
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.11.0+cpu
+torchvision==0.26.0+cpu
+streamlit==1.56.0
+mediapipe==0.10.21
+protobuf==4.25.8
+opencv-contrib-python==4.11.0.86
+numpy==1.26.4
+scipy==1.15.3
+pandas==2.3.3
+supervision==0.27.0.post2
+pymongo==4.10.1
